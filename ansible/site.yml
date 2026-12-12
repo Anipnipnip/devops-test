@@ -1,0 +1,41 @@
+- name: Setup dasar server
+  hosts: app_server
+  become: true
+
+  tasks:
+    - name: Update daftar paket
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Set zona waktu
+      community.general.timezone:
+        name: Asia/Jakarta
+
+    - name: Buat file swap 2 GB
+      ansible.builtin.command: fallocate -l 2G /swapfile
+      args:
+        creates: /swapfile
+
+    - name: Batasi izin file swap
+      ansible.builtin.file:
+        path: /swapfile
+        mode: "0600"
+
+    - name: Cek swap yang aktif
+      ansible.builtin.command: swapon --show=NAME --noheadings
+      register: swap_aktif
+      changed_when: false
+
+    - name: Format file swap
+      ansible.builtin.command: mkswap /swapfile
+      when: "'/swapfile' not in swap_aktif.stdout"
+
+    - name: Aktifkan swap
+      ansible.builtin.command: swapon /swapfile
+      when: "'/swapfile' not in swap_aktif.stdout"
+
+    - name: Aktifkan swap otomatis setelah reboot
+      ansible.builtin.lineinfile:
+        path: /etc/fstab
+        line: "/swapfile none swap sw 0 0"
