@@ -39,3 +39,58 @@
       ansible.builtin.lineinfile:
         path: /etc/fstab
         line: "/swapfile none swap sw 0 0"
+
+    - name: Buat user deploy 
+      ansible.builtin.user:
+        name: deploy
+        shell: /bin/bash
+        groups: sudo 
+        append: true
+    
+    - name: Pasang SSH key buat deploy
+      ansible.posix.authorized_key:
+        user: deploy
+        key: "{{ lookup('file', '~/.ssh/id_ed25519.pub') }}"
+
+    - name: Izinkan deploy pake sudo tanpa password
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/deploy
+        content: "deploy ALL=(ALL) NOPASSWD:ALL\n"
+        mode: "0440"
+        validate: visudo -cf %s
+
+    - name: Install UFW
+      ansible.builtin.apt:
+        name: ufw 
+
+    - name: Buka port yang dibutuhkan
+      community.general.ufw:
+        rule: allow
+        port: "{{ item }}"
+        proto: tcp
+      loop: ["22", "80", "443"]
+
+    - name: Nyalain firewall, tolak sisanya
+      community.general.ufw:
+        state: enabled
+        direction: incoming
+        default: deny
+
+    - name: Matikan login root dan password
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/00-hardening.conf
+        content: |
+          PermitRootLogin no
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+        mode: "0644"
+        validate: /usr/sbin/sshd -t -f %s
+      register: ssh_conf
+
+    - name: Restart SSH kalau konfigurasinya berubah
+      ansible.builtin.service:
+        name: ssh
+        state: restarted
+      when: ssh_conf.changed
+
+
