@@ -1,0 +1,4 @@
+# terima HTTP di port 80, teruskan ke app
+:80 {
+    reverse_proxy app:3000
+}

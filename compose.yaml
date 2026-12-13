@@ -1,0 +1,47 @@
+services:
+  caddy:                               # web server, pintu dari internet
+    image: caddy:2-alpine
+    restart: unless-stopped            # nyala lagi otomatis
+    ports: ["80:80"]                   # port server : port container
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro   # :ro = hanya dibaca
+    depends_on:
+      app: { condition: service_healthy }     # tunggu app sehat
+    networks: [frontend]
+
+  app:
+    build: ./app                       # bangun dari Dockerfile
+    restart: unless-stopped
+    environment:                       # koneksi ke database
+      PGHOST: db
+      PGUSER: helpdesk
+      PGDATABASE: helpdesk
+      PGPASSWORD: ${POSTGRES_PASSWORD:?isi di file .env}
+    volumes:
+      - uploads:/app/uploads           # lampiran disimpan permanen
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [frontend, backend]
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: helpdesk
+      POSTGRES_DB: helpdesk
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi di file .env}
+    volumes:
+      - dbdata:/var/lib/postgresql/data   # data database permanen
+    healthcheck:                       # cek database sudah siap
+      test: ["CMD-SHELL", "pg_isready -U helpdesk -d helpdesk"]
+      interval: 10s
+      retries: 5
+    networks: [backend]                # tertutup dari internet
+
+networks:
+  frontend:
+  backend:
+
+volumes:
+  uploads:
+  dbdata:
