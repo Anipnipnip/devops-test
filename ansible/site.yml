@@ -93,4 +93,32 @@
         state: restarted
       when: ssh_conf.changed
 
+    - name: Install Docker
+      ansible.builtin.apt:
+        name:                          # daftar paket yang dipasang
+          - docker.io                  # mesin Docker
+          - docker-compose-v2          # perintah "docker compose"
+          - docker-buildx              # alat build image
 
+    - name: Batasi ukuran log container
+      ansible.builtin.copy:
+        dest: /etc/docker/daemon.json  # pengaturan Docker
+        content: |                     # maksimal 3 file log, masing-masing 10 MB
+          {
+            "log-driver": "json-file",
+            "log-opts": { "max-size": "10m", "max-file": "3" }
+          }
+        mode: "0644"
+      register: docker_conf            # catat apakah berubah
+
+    - name: Restart Docker kalau pengaturannya berubah
+      ansible.builtin.service:
+        name: docker
+        state: restarted
+      when: docker_conf.changed
+
+    - name: Izinkan deploy menjalankan docker
+      ansible.builtin.user:
+        name: deploy
+        groups: docker                 # masuk grup docker, ga perlu sudo
+        append: true                   # grup lama tetap ada
