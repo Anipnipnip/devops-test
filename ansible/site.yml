@@ -122,3 +122,19 @@
         name: deploy
         groups: docker                 # masuk grup docker, ga perlu sudo
         append: true                   # grup lama tetap ada
+    
+    - name: Install restic
+      ansible.builtin.apt:
+        name: restic
+    
+    - name: Buat password restic sekali
+      ansible.builtin.shell: umask 077; openssl rand -hex 32 > /home/deploy/.restic-password
+      args:
+        creates: /home/deploy/.restic-password
+    
+    - name: Password restic dimiliki deploy
+      ansible.builtin.file:
+        path: /home/deploy/.restic-password
+        owner: deploy
+        group: deploy
+        mode: "0600"
