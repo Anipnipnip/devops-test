@@ -138,3 +138,11 @@
         owner: deploy
         group: deploy
         mode: "0600"
+
+    - name: Jadwalkan backup harian jam 17:00
+      ansible.builtin.cron:
+        name: "backup helpdesk"          
+        user: deploy                     
+        minute: "0"
+        hour: "17"                        
+        job: "bash /home/deploy/helpdesk/backup/backup.sh >> /home/deploy/backup.log 2>&1"   
